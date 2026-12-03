@@ -4,10 +4,16 @@ Backend murni tanpa print dan GUI.
 """
 
 from pathlib import Path
+import shutil
+import sys
 from typing import Dict, List, Optional, Tuple, Any
 import openpyxl
+from openpyxl.styles import Alignment, Font, PatternFill
 
 from .models import Exam, ExamConfig, Question
+
+PROJECT_ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+DEFAULT_TEMPLATE_ASSET = PROJECT_ROOT / "assets" / "Template Question.xlsx"
 
 
 class ExcelValidationError(Exception):
@@ -17,6 +23,15 @@ class ExcelValidationError(Exception):
         self.errors = errors
         message = "\n".join(errors)
         super().__init__(message)
+
+
+def _cell_str(val: Any) -> str:
+    """Mengubah nilai sel Excel menjadi string bersih (float bulat seperti 21.0 -> '21')."""
+    if val is None:
+        return ""
+    if isinstance(val, float) and val.is_integer():
+        return str(int(val)).strip()
+    return str(val).strip()
 
 
 def load_and_validate_exam_excel(
@@ -195,7 +210,7 @@ def load_and_validate_exam_excel(
 
         # Question Code
         q_code_raw = row[col_q_code] if col_q_code < len(row) else None
-        q_code = str(q_code_raw).strip() if q_code_raw is not None else ""
+        q_code = _cell_str(q_code_raw)
         if not q_code:
             errors.append(f"Sheet Questions, baris {row_num}, kolom 'Question Code': Question Code wajib terisi.")
         else:
@@ -210,7 +225,7 @@ def load_and_validate_exam_excel(
 
         # ATA
         ata_raw = row[col_ata] if col_ata < len(row) else None
-        ata = str(ata_raw).strip() if ata_raw is not None else ""
+        ata = _cell_str(ata_raw)
         if not ata:
             errors.append(f"Sheet Questions, baris {row_num}, kolom 'ATA': Kode ATA wajib terisi.")
 
@@ -353,3 +368,112 @@ def load_and_validate_exam_excel(
     )
 
     return exam, warnings
+
+
+def generate_exam_template_excel(output_path: str | Path) -> Path:
+    """
+    Menyalin file template Excel resmi dari assets/Template Question.xlsx ke output_path.
+    Jika file di assets tidak ditemukan, membuat template standar secara terprogram.
+    """
+    out_file = Path(output_path)
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+
+    if DEFAULT_TEMPLATE_ASSET.is_file():
+        shutil.copy2(DEFAULT_TEMPLATE_ASSET, out_file)
+        return out_file
+
+    wb = openpyxl.Workbook()
+    header_font = Font(bold=True, color="FFFFFF")
+    header_fill = PatternFill(start_color="1F497D", end_color="1F497D", fill_type="solid")
+
+    # 1. Sheet README
+    ws_readme = wb.active
+    ws_readme.title = "README"
+    readme_lines = [
+        ("PANDUAN PENGISIAN TEMPLATE SOAL EXAM GENERATOR",),
+        ("",),
+        ("1. Sheet 'Config': Isi metadata ujian pada kolom Value (B).",),
+        ("   - Max Options per Question diisi 3 (untuk opsi A-C) atau 4 (untuk opsi A-D).",),
+        ("   - Jumlah soal maksimal adalah 100 butir soal.",),
+        ("2. Sheet 'Questions': Isi daftar butir soal mulai baris ke-2.",),
+        ("   - Kolom 'Question Code' wajib diisi dan tidak boleh ada yang sama (unik).",),
+        ("   - Kolom 'Answer' diisi huruf kunci jawaban (A, B, C, atau D).",),
+    ]
+    for line in readme_lines:
+        ws_readme.append(list(line))
+    ws_readme.cell(row=1, column=1).font = Font(bold=True, size=12)
+    ws_readme.column_dimensions["A"].width = 75
+
+    # 2. Sheet Config
+    ws_cfg = wb.create_sheet(title="Config")
+    config_rows = [
+        ("Parameter", "Value"),
+        ("Course Title", "AIRBUS A320 FAMILY TRAINING"),
+        ("Sub Course Title", "AIRCRAFT SYSTEMS"),
+        ("Exam Name", "PHASE 1 EXAMINATION"),
+        ("Course Code", "JCT-0220408"),
+        ("Duration (minutes)", 60),
+        ("Total Questions", 2),
+        ("Max Options per Question", 4),
+        ("Total Score", 100),
+        ("Pass Mark (%)", 75),
+        ("Prepared By", "Training Instructor"),
+        ("Form No", "GMF/Q-158 R4"),
+        ("Issue", 1),
+        ("Year", 2026),
+        ("Model", "A"),
+    ]
+    for r in config_rows:
+        ws_cfg.append(list(r))
+    for col in (1, 2):
+        c = ws_cfg.cell(row=1, column=col)
+        c.font = header_font
+        c.fill = header_fill
+    ws_cfg.column_dimensions["A"].width = 28
+    ws_cfg.column_dimensions["B"].width = 38
+
+    # 3. Sheet Questions
+    ws_q = wb.create_sheet(title="Questions")
+    q_headers = [
+        "No", "ATA", "ATA Title", "Question",
+        "Option A", "Option B", "Option C", "Option D",
+        "Answer", "Level", "Question Code",
+    ]
+    ws_q.append(q_headers)
+    for col_idx in range(1, len(q_headers) + 1):
+        c = ws_q.cell(row=1, column=col_idx)
+        c.font = header_font
+        c.fill = header_fill
+        c.alignment = Alignment(horizontal="center")
+
+    sample_questions = [
+        [
+            1, "21", "Air Conditioning",
+            "Contoh Soal 1: Apa fungsi utama sistem Air Conditioning pada pesawat?",
+            "Mengatur suhu dan sirkulasi udara kabin",
+            "Menaikkan tekanan hidrolik utama",
+            "Mengisi bahan bakar ke tangki sayap",
+            "Memadamkan api pada mesin",
+            "A", 1, "QC-001",
+        ],
+        [
+            2, "36A", "Pneumatic",
+            "Contoh Soal 2: Sumber udara bertekanan (bleed air) berasal dari mana?",
+            "Baterai utama",
+            "Kompresor mesin (Engine) atau APU",
+            "Tangki hidrolik",
+            "Tabung oksigen darurat",
+            "B", 1, "QC-002",
+        ],
+    ]
+    for sq in sample_questions:
+        ws_q.append(sq)
+
+    col_widths = [6, 8, 20, 45, 25, 25, 25, 25, 10, 8, 16]
+    for idx, w in enumerate(col_widths, start=1):
+        col_letter = ws_q.cell(row=1, column=idx).column_letter
+        ws_q.column_dimensions[col_letter].width = w
+
+    wb.save(out_file)
+    wb.close()
+    return out_file

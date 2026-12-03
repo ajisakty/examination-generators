@@ -5,3 +5,6 @@ __pycache__/
 tests/fixtures/
 dummy.pdf
 output/
+build/
+dist/
+*.spec

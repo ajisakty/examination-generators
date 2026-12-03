@@ -62,7 +62,7 @@ def test_answer_key_metadata():
     assert meta.random_seed == 42
 
 
-def test_exam_pdf_placeholder():
+def test_exam_pdf_placeholder(tmp_path):
     """Uji fungsi antarmuka generator PDF."""
     config = ExamConfig(
         title="Sample",
@@ -75,8 +75,9 @@ def test_exam_pdf_placeholder():
         pass_mark=75,
     )
     exam = Exam(config=config, set_name="A")
-    out = generate_exam_pdf(exam, "dummy.pdf")
+    out = generate_exam_pdf(exam, tmp_path / "dummy.pdf")
     assert isinstance(out, Path)
+    assert out.is_file()
 
 
 def test_project_structure_exists():

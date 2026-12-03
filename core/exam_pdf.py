@@ -11,6 +11,7 @@ TrueType (Carlito/Calibri). Perbedaan dengan skrip asli hanya:
 Tidak ada print dan tidak ada tampilan GUI. Mendukung progress_callback.
 """
 import io
+import sys
 from pathlib import Path
 from typing import Callable, Optional
 from xml.sax.saxutils import escape as _xml_escape
@@ -30,7 +31,7 @@ from reportlab.platypus import (BaseDocTemplate, Frame, KeepTogether, PageBreak,
 
 from .models import Exam
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 ASSETS_DIR = PROJECT_ROOT / "assets"
 DEFAULT_LOGO = ASSETS_DIR / "logo.png"   # opsional: kalau ada, otomatis dipakai di header
 
@@ -297,10 +298,40 @@ def _story(exam: Exam, total_pages: int):
                pass_mark=fmt_num(cfg["Pass Mark (%)"]), n=n, letters=", ".join("ABCD"[:max_opts]),
                marks=fmt_num(marks), pages=total_pages, course_code=cfg["Course Code"])
     width = A4[0] - 2 * MARGIN_X
+
+    # Jika Sub Course Title atau Exam Name terlalu panjang (lebih dari 1 baris pada ukuran 19pt),
+    # kecilkan ukuran font & leading keduanya secara proporsional agar halaman sampul + tabel
+    # identitas (termasuk baris SIGNATURE) tetap muat dalam 1 halaman.
+    sub_title_text = str(cfg["Sub Course Title"] or "")
+    exam_name_text = str(cfg["Exam Name"] or "")
+    sub_style = st["cover_title"]
+    exam_style = st["cover_title"]
+
+    max_title_w = max(
+        stringWidth(sub_title_text, "ExamFont-Bold", 19),
+        stringWidth(exam_name_text, "ExamFont-Bold", 19),
+    )
+    if max_title_w > width:
+        # Hitung ukuran font teradaptasi (antara 12pt s/d 16pt) supaya maksimal 2 baris ringkas
+        scaled_size = _fit_text(sub_title_text, "ExamFont-Bold", 16, width * 1.75, min_size=12)
+        scaled_leading = round(scaled_size * 1.25, 1)
+        sub_style = ParagraphStyle(
+            "ct_sub_scaled",
+            parent=st["cover_title"],
+            fontSize=scaled_size,
+            leading=scaled_leading,
+        )
+        exam_style = ParagraphStyle(
+            "ct_exam_scaled",
+            parent=st["cover_title"],
+            fontSize=scaled_size,
+            leading=scaled_leading,
+        )
+
     s = [Spacer(1, 10 * mm),
          Paragraph(esc(TEXT["title"]), st["cover_title"]),
-         Paragraph(esc(cfg["Sub Course Title"]), st["cover_title"]),
-         Paragraph(esc(cfg["Exam Name"]), st["cover_title"]),
+         Paragraph(esc(sub_title_text), sub_style),
+         Paragraph(esc(exam_name_text), exam_style),
          Spacer(1, 12 * mm),
          Paragraph(f"Course Code: {esc(cfg['Course Code'])}", st["center"]),
          Spacer(1, 10 * mm),

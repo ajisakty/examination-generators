@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exam Question Bank — Cumulative Analysis Dashboard</title>
+  <style>
+    :root {
+      --navy: #0B2545;
+      --navy-soft: #B8C7DD;
+      --primary: #1F4E8C;
+      --primary-hover: #173B6B;
+      --success: #15803D;
+      --success-hover: #166534;
+      --bg: #EEF1F6;
+      --card: #FFFFFF;
+      --border: #D5DBE5;
+      --text: #1F2937;
+      --muted: #64748B;
+      --easy-bg: #D4EDDA;
+      --easy-border: #86EFAC;
+      --easy-text: #14532D;
+      --hard-bg: #F8D7DA;
+      --hard-border: #FCA5A5;
+      --hard-text: #7F1D1D;
+      --reviewed-bg: #EFF6FF;
+      --reviewed-border: #93C5FD;
+      --reviewed-text: #1E3A8A;
+      --normal-badge: #E2E8F0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* Top Corporate Header */
+    .topbar {
+      background-color: var(--navy);
+      color: #FFFFFF;
+      padding: 18px 28px;
+      border-bottom: 4px solid var(--primary);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .topbar-title h1 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .topbar-title p {
+      font-size: 12.5px;
+      color: var(--navy-soft);
+      margin-top: 2px;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mode-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .mode-badge.live {
+      background: var(--success);
+      border-color: #22C55E;
+    }
+
+    .btn {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-white {
+      background: #FFFFFF;
+      color: var(--navy);
+    }
+
+    .btn-white:hover {
+      background: #E5EAF2;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: #FFFFFF;
+    }
+
+    .btn-success:hover {
+      background: var(--success-hover);
+    }
+
+    .btn-secondary {
+      background: #E5EAF2;
+      color: var(--navy);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: #D3DBE8;
+    }
+
+    .container {
+      max-width: 1240px;
+      margin: 20px auto;
+      padding: 0 20px 36px;
+    }
+
+    /* Connection Banner */
+    .connect-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .connect-card label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--navy);
+    }
+
+    .connect-inputs {
+      display: flex;
+      flex: 1;
+      min-width: 280px;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .input-text {
+      font-family: inherit;
+      font-size: 13px;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      outline: none;
+      width: 100%;
+      color: var(--text);
+      background: #FFFFFF;
+    }
+
+    .input-text:focus {
+      border-color: var(--primary);
+    }
+
+    /* KPI Summary Cards (3 Cards — Combined Review + Highlight Breakdown in 1 Card) */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 18px;
+      border-left: 4px solid var(--primary);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .kpi-card.review-combined {
+      border-left-color: #DC2626;
+    }
+
+    .kpi-card.normal {
+      border-left-color: #64748B;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.4px;
+    }
+
+    .kpi-value {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-top: 4px;
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Two-Row Combined Review Highlight + Breakdown */
+    .review-top-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .review-bottom-row {
+      padding-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .breakdown-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .breakdown-badges {
+      display: flex;
+      gap: 8px;
+    }
+
+    .mini-chip {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .mini-chip.hard {
+      background: #FEE2E2;
+      color: var(--hard-text);
+      border: 1px solid var(--hard-border);
+    }
+
+    .mini-chip.easy {
+      background: #DCFCE7;
+      color: var(--easy-text);
+      border: 1px solid var(--easy-border);
+    }
+
+    /* Filter & Search Toolbar */
+    .toolbar-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px 8px 0 0;
+      border-bottom: none;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill {
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 13px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #F8FAFC;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .pill:hover {
+      background: #E2E8F0;
+      color: var(--navy);
+    }
+
+    .pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+    }
+
+    .search-box {
+      min-width: 260px;
+    }
+
+    /* Legend Banner */
+    .legend-bar {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-bottom: none;
+      padding: 9px 18px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .swatch {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      margin-right: 5px;
+      vertical-align: middle;
+      border: 1px solid rgba(0, 0, 0, 0.15);
+    }
+
+    /* Table */
+    .table-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 0 0 8px 8px;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    thead th {
+      background: var(--navy);
+      color: #FFFFFF;
+      font-weight: 600;
+      padding: 11px 14px;
+      text-align: center;
+      white-space: nowrap;
+      border-right: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    tbody td {
+      padding: 10px 14px;
+      border-bottom: 1px solid #E2E8F0;
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    tbody tr.clickable-row {
+      cursor: pointer;
+      transition: filter 0.12s ease;
+    }
+
+    tbody tr.row-normal-even {
+      background-color: #F9FAFB;
+    }
+
+    tbody tr.row-hard {
+      background-color: var(--hard-bg);
+    }
+
+    tbody tr.row-easy {
+      background-color: var(--easy-bg);
+    }
+
+    tbody tr.row-reviewed {
+      background-color: var(--reviewed-bg);
+    }
+
+    tbody tr.clickable-row:hover {
+      filter: brightness(0.95);
+    }
+
+    .code-badge {
+      font-family: Consolas, "Courier New", monospace;
+      font-weight: 700;
+      font-size: 12.5px;
+      color: var(--navy);
+      background: rgba(255, 255, 255, 0.82);
+      padding: 3px 10px;
+      border-radius: 4px;
+      border: 1px solid rgba(11, 37, 69, 0.22);
+      display: inline-block;
+    }
+
+    .lineage-hint {
+      display: block;
+      font-size: 11px;
+      color: var(--primary);
+      margin-top: 3px;
+      font-weight: 600;
+    }
+
+    .count-badge {
+      font-weight: 700;
+      color: var(--navy);
+      background: rgba(255, 255, 255, 0.85);
+      padding: 2px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(11, 37, 69, 0.2);
+      display: inline-block;
+    }
+
+    .status-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      display: inline-block;
+      white-space: nowrap;
+    }
+
+    .status-pill.hard {
+      background: #FEE2E2;
+      color: var(--hard-text);
+      border: 1px solid var(--hard-border);
+    }
+
+    .status-pill.easy {
+      background: #DCFCE7;
+      color: var(--easy-text);
+      border: 1px solid var(--easy-border);
+    }
+
+    .status-pill.reviewed {
+      background: #DBEAFE;
+      color: var(--reviewed-text);
+      border: 1px solid var(--reviewed-border);
+    }
+
+    .status-pill.normal {
+      background: var(--normal-badge);
+      color: #334155;
+    }
+
+    .rate-cell {
+      min-width: 150px;
+    }
+
+    .rate-num {
+      font-weight: 700;
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    .rate-bar-bg {
+      width: 100%;
+      height: 6px;
+      background: rgba(15, 23, 42, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .rate-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .empty-state {
+      padding: 36px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* Detail Card Modal Overlay */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 37, 69, 0.52);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .detail-card {
+      background: var(--card);
+      width: 100%;
+      max-width: 680px;
+      max-height: 90vh;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 45px rgba(11, 37, 69, 0.28);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .detail-header {
+      background: var(--navy);
+      color: #FFFFFF;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .detail-header h2 {
+      font-size: 17px;
+      font-weight: 700;
+      font-family: Consolas, "Courier New", monospace;
+    }
+
+    .detail-header p {
+      font-size: 12px;
+      color: var(--navy-soft);
+      margin-top: 2px;
+    }
+
+    .close-btn {
+      background: rgba(255, 255, 255, 0.14);
+      color: #FFFFFF;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      font-size: 18px;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .close-btn:hover {
+      background: rgba(255, 255, 255, 0.26);
+    }
+
+    .detail-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .detail-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .meta-box {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .meta-box .lbl {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .meta-box .val {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-top: 2px;
+    }
+
+    .section-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--navy);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      margin-bottom: 6px;
+    }
+
+    .lineage-box {
+      background: #F0F7FF;
+      border: 1px solid #BFDBFE;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 13px;
+      color: #1E3A8A;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .link-code {
+      font-family: Consolas, "Courier New", monospace;
+      font-weight: 700;
+      background: #FFFFFF;
+      border: 1px solid #93C5FD;
+      color: var(--primary);
+      padding: 2px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .link-code:hover {
+      background: #DBEAFE;
+    }
+
+    .history-table {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      font-size: 12.5px;
+    }
+
+    .history-table th {
+      background: #E2E8F0;
+      color: var(--navy);
+      padding: 8px 10px;
+      font-weight: 700;
+      border-right: 1px solid #CBD5E1;
+    }
+
+    .history-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #E2E8F0;
+    }
+
+    .review-action-box {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+
+    .review-form {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .review-form.open {
+      display: flex;
+    }
+
+    .form-field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--navy);
+      margin-bottom: 4px;
+    }
+
+    .textarea-note {
+      font-family: inherit;
+      font-size: 13px;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      width: 100%;
+      min-height: 74px;
+      resize: vertical;
+      outline: none;
+    }
+
+    .textarea-note:focus {
+      border-color: var(--primary);
+    }
+
+    .form-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-title">
+      <h1>EXAM QUESTION BANK — CUMULATIVE ANALYSIS DASHBOARD</h1>
+      <p>Monitoring question frequency (&ge;3x review rule), exam date history, and question code lineage</p>
+    </div>
+    <div class="topbar-actions">
+      <span id="modeBadge" class="mode-badge">Preview Mode (Sample Data)</span>
+      <button id="simBtn" class="btn btn-secondary" onclick="simulateNewExam()" title="Simulate uploading another exam batch">
+        + Simulate Exam Upload
+      </button>
+      <button class="btn btn-white" onclick="refreshData()">Refresh Data</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Optional Live URL bar when opened directly as docs/index.html -->
+    <div id="connectBar" class="connect-card">
+      <label for="webappUrlInput">Google Apps Script Web App URL (Optional Live Sync):</label>
+      <div class="connect-inputs">
+        <input
+          id="webappUrlInput"
+          type="text"
+          class="input-text"
+          placeholder="Paste https://script.google.com/macros/s/.../exec to sync live with Google Sheets"
+        />
+        <button class="btn btn-primary" onclick="connectLiveUrl()">Load Live</button>
+        <button class="btn btn-secondary" onclick="resetToDemo()">Sample Data</button>
+      </div>
+    </div>
+
+    <!-- KPI Cards (Review Question + Highlight Breakdown Combined into 1 Two-Row Card) -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">Total Unique Question Codes</div>
+          <div id="kpiUnique" class="kpi-value">0</div>
+        </div>
+        <div id="kpiSessions" class="kpi-sub">Tracked across 0 exam session(s)</div>
+      </div>
+
+      <!-- Combined 2-Row Card: Row 1 = Review Highlight, Row 2 = Highlight Breakdown -->
+      <div class="kpi-card review-combined">
+        <div class="review-top-row">
+          <div>
+            <div class="kpi-label">Review Highlight (&ge;3x Appeared)</div>
+            <div class="kpi-sub">Requires Exam Manager review</div>
+          </div>
+          <div id="kpiReview" class="kpi-value">0</div>
+        </div>
+        <div class="review-bottom-row">
+          <span class="breakdown-title">Highlight Breakdown</span>
+          <div class="breakdown-badges">
+            <span id="kpiHardChip" class="mini-chip hard">&lt;50% Hard: 0</span>
+            <span id="kpiEasyChip" class="mini-chip easy">&gt;90% Easy: 0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-card normal">
+        <div>
+          <div class="kpi-label">Normal &amp; Reviewed Questions</div>
+          <div id="kpiNormal" class="kpi-value">0</div>
+        </div>
+        <div id="kpiReviewedSub" class="kpi-sub">Completed Reviews: 0 item(s)</div>
+      </div>
+    </section>
+
+    <!-- Filter & Search -->
+    <section class="toolbar-card">
+      <div class="filter-pills">
+        <button class="pill active" data-filter="all" onclick="setFilter('all', this)">All Questions</button>
+        <button class="pill" data-filter="review" onclick="setFilter('review', this)">Review Question (&ge;3x)</button>
+        <button class="pill" data-filter="hard" onclick="setFilter('hard', this)">&lt; 50% (Light Red)</button>
+        <button class="pill" data-filter="easy" onclick="setFilter('easy', this)">&gt; 90% (Green)</button>
+        <button class="pill" data-filter="reviewed" onclick="setFilter('reviewed', this)">Reviewed</button>
+        <button class="pill" data-filter="normal" onclick="setFilter('normal', this)">Normal</button>
+      </div>
+      <div class="search-box">
+        <input
+          id="searchInput"
+          type="text"
+          class="input-text"
+          placeholder="Search Question Code, Parent Code, or ATA..."
+          oninput="renderTable()"
+        />
+      </div>
+    </section>
+
+    <div class="legend-bar">
+      <span><strong>Tip:</strong> Click any row to view appearance dates, parent/child code lineage, and submit Manager Review.</span>
+      <span><span class="swatch" style="background: #F8D7DA;"></span><strong>&lt;50% (&ge;3x):</strong> Review Question</span>
+      <span><span class="swatch" style="background: #D4EDDA;"></span><strong>&gt;90% (&ge;3x):</strong> Review Question</span>
+      <span><span class="swatch" style="background: #EFF6FF;"></span><strong>Blue:</strong> Reviewed</span>
+    </div>
+
+    <!-- Main Dashboard Table (7 Columns) -->
+    <section class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Question Code</th>
+            <th>ATA</th>
+            <th>Answer Key</th>
+            <th>Times Appeared</th>
+            <th>Cumulative Rate (%)</th>
+            <th>Status</th>
+            <th>Date of Exam</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <!-- Detail Card Modal -->
+  <div id="detailModal" class="modal-backdrop" onclick="onBackdropClick(event)">
+    <div class="detail-card">
+      <div class="detail-header">
+        <div>
+          <h2 id="dlgCode">B737-29A-014</h2>
+          <p id="dlgSubtitle">Question Item Appearance History &amp; Review Tracking</p>
+        </div>
+        <button class="close-btn" onclick="closeDetailModal()" title="Close">&times;</button>
+      </div>
+
+      <div class="detail-body">
+        <div class="detail-meta-grid">
+          <div class="meta-box">
+            <div class="lbl">ATA Chapter</div>
+            <div id="dlgAta" class="val">-</div>
+          </div>
+          <div class="meta-box">
+            <div class="lbl">Answer Key</div>
+            <div id="dlgKey" class="val">-</div>
+          </div>
+          <div class="meta-box">
+            <div class="lbl">Times Appeared</div>
+            <div id="dlgCount" class="val">0x</div>
+          </div>
+          <div class="meta-box">
+            <div class="lbl">Cumulative Rate</div>
+            <div id="dlgRate" class="val">0%</div>
+          </div>
+        </div>
+
+        <!-- Question Code Lineage (Parent <-> Child) -->
+        <div id="dlgLineageSection" style="display: none;">
+          <div class="section-title">Question Code Lineage (Parent / Replacement Tracking)</div>
+          <div id="dlgLineageContent" class="lineage-box"></div>
+        </div>
+
+        <!-- Exam Appearance Dates History -->
+        <div>
+          <div id="dlgHistoryTitle" class="section-title">Exam Appearance History</div>
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Date of Exam</th>
+                <th>Exam / Course</th>
+                <th>Rate A</th>
+                <th>Rate B</th>
+                <th>Combined Rate</th>
+              </tr>
+            </thead>
+            <tbody id="dlgHistoryBody"></tbody>
+          </table>
+        </div>
+
+        <!-- Manager Review Action -->
+        <div class="review-action-box">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+            <div>
+              <div class="section-title" style="margin-bottom: 2px;">Manager Review Action</div>
+              <div id="dlgReviewHint" style="font-size: 12px; color: var(--muted);">
+                Click Review to record a note and link the new replacement Question Code.
+              </div>
+            </div>
+            <button id="openReviewFormBtn" class="btn btn-primary" onclick="toggleReviewForm(true)">
+              Review
+            </button>
+          </div>
+
+          <div id="reviewForm" class="review-form">
+            <div class="form-field">
+              <label for="newQuestionCodeInput">New Replacement Question Code (Child Code — Optional):</label>
+              <input
+                id="newQuestionCodeInput"
+                type="text"
+                class="input-text"
+                placeholder="e.g. B737-29A-099 (tracks this question as its Parent)"
+              />
+            </div>
+            <div class="form-field">
+              <label for="reviewNoteInput">Review Note:</label>
+              <textarea
+                id="reviewNoteInput"
+                class="textarea-note"
+                placeholder="Write review notes (e.g. Distractors revised and moved to new question code)..."
+              ></textarea>
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-secondary" onclick="toggleReviewForm(false)">Cancel</button>
+              <button id="submitReviewBtn" class="btn btn-success" onclick="handleSubmitReview()">Submit</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var SHORT_MONTHS = [
+      "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    ];
+
+    function formatTodayDDMMMYYYY() {
+      var d = new Date();
+      return ("0" + d.getDate()).slice(-2) + " " + SHORT_MONTHS[d.getMonth()] + " " + d.getFullYear();
+    }
+
+    // Sample raw log entries for instant local preview (DD MMM YYYY format)
+    var DEMO_LOG = [
+      // 1) B737-29A-014: Appeared 3x -> 25%, 33.33%, 29.17% -> avg 29.17% (<50% & >=3x => Review Question!)
+      { date_of_exam: "10 Jan 2026", course_title: "B737 MAX", exam_name: "EXAM 1", question_code: "B737-29A-014", ata: "29", key: "C", rate_a: 25.0, rate_b: 25.0, rate: 25.0 },
+      { date_of_exam: "12 May 2026", course_title: "B737 MAX", exam_name: "EXAM 2", question_code: "B737-29A-014", ata: "29", key: "C", rate_a: 33.33, rate_b: 33.33, rate: 33.33 },
+      { date_of_exam: "24 Nov 2026", course_title: "B737 MAX", exam_name: "EXAM 3", question_code: "B737-29A-014", ata: "29", key: "C", rate_a: 25.0, rate_b: 33.33, rate: 29.17 },
+
+      // 2) B737-32A-004: Appeared 3x -> 100%, 95.83%, 100% -> avg 98.61% (>90% & >=3x => Review Question!)
+      { date_of_exam: "10 Jan 2026", course_title: "B737 MAX", exam_name: "EXAM 1", question_code: "B737-32A-004", ata: "32", key: "A", rate_a: 100.0, rate_b: 100.0, rate: 100.0 },
+      { date_of_exam: "12 May 2026", course_title: "B737 MAX", exam_name: "EXAM 2", question_code: "B737-32A-004", ata: "32", key: "A", rate_a: 100.0, rate_b: 91.67, rate: 95.83 },
+      { date_of_exam: "24 Nov 2026", course_title: "B737 MAX", exam_name: "EXAM 3", question_code: "B737-32A-004", ata: "32", key: "A", rate_a: 100.0, rate_b: 100.0, rate: 100.0 },
+
+      // 3) B737-27A-001 (Old Parent Question — Already Reviewed & Replaced by B737-27A-099!)
+      { date_of_exam: "14 Aug 2025", course_title: "B737 MAX", exam_name: "EXAM 1", question_code: "B737-27A-001", ata: "27", key: "B", rate_a: 30.0, rate_b: 40.0, rate: 35.0 },
+      { date_of_exam: "19 Nov 2025", course_title: "B737 MAX", exam_name: "EXAM 2", question_code: "B737-27A-001", ata: "27", key: "B", rate_a: 40.0, rate_b: 40.0, rate: 40.0 },
+      { date_of_exam: "10 Jan 2026", course_title: "B737 MAX", exam_name: "EXAM 3", question_code: "B737-27A-001", ata: "27", key: "B", rate_a: 45.0, rate_b: 35.0, rate: 40.0 },
+
+      // 4) B737-27A-099 (New Child Question created from Parent B737-27A-001 -> Normal 79.17%)
+      { date_of_exam: "12 May 2026", course_title: "B737 MAX", exam_name: "EXAM 2", question_code: "B737-27A-099", ata: "27", key: "B", rate_a: 75.0, rate_b: 75.0, rate: 75.0 },
+      { date_of_exam: "24 Nov 2026", course_title: "B737 MAX", exam_name: "EXAM 3", question_code: "B737-27A-099", ata: "27", key: "B", rate_a: 83.33, rate_b: 83.33, rate: 83.33 },
+
+      // 5) B737-21A-005: Appeared 2x (only 2x so far, 41.67% -> still Normal until 3rd appearance!)
+      { date_of_exam: "12 May 2026", course_title: "B737 MAX", exam_name: "EXAM 2", question_code: "B737-21A-005", ata: "21", key: "D", rate_a: 50.0, rate_b: 33.33, rate: 41.67 },
+      { date_of_exam: "24 Nov 2026", course_title: "B737 MAX", exam_name: "EXAM 3", question_code: "B737-21A-005", ata: "21", key: "D", rate_a: 41.67, rate_b: 41.67, rate: 41.67 }
+    ];
+
+    var DEMO_REVIEWS = [
+      {
+        review_date: "15 Jan 2026",
+        parent_code: "B737-27A-001",
+        new_question_code: "B737-27A-099",
+        ata: "27",
+        times_appeared: 3,
+        last_rate: 38.33,
+        review_note: "Ambiguous wording revised; replaced with new Question Code B737-27A-099."
+      }
+    ];
+
+    var currentFilter = "all";
+    var dashboardState = { summary: {}, items: [] };
+    var selectedQuestionCode = null;
+    var activeLiveUrl = "";
+    var isAppsScriptHost = (typeof google !== "undefined" && google.script && google.script.run);
+
+    function aggregateDemoData(logEntries, reviewEntries) {
+      var byParent = {};
+      var byChild = {};
+      reviewEntries.forEach(function(rv) {
+        byParent[rv.parent_code] = rv;
+        if (rv.new_question_code && rv.new_question_code !== "-") {
+          byChild[rv.new_question_code] = rv;
+        }
+      });
+
+      var map = {};
+      var keys = [];
+      var sessions = {};
+
+      logEntries.forEach(function(r) {
+        sessions[r.date_of_exam + "|" + r.course_title + "|" + r.exam_name] = true;
+        if (!map[r.question_code]) {
+          map[r.question_code] = {
+            question_code: r.question_code,
+            ata: r.ata,
+            answer_key: r.key,
+            count: 0,
+            sum: 0,
+            date_of_exam: r.date_of_exam,
+            history: []
+          };
+          keys.push(r.question_code);
+        }
+        var it = map[r.question_code];
+        it.count += 1;
+        it.sum += Number(r.rate);
+        it.date_of_exam = r.date_of_exam;
+        it.history.push({
+          appearance_no: it.count,
+          date_of_exam: r.date_of_exam,
+          course_title: r.course_title,
+          exam_name: r.exam_name,
+          rate_a: r.rate_a,
+          rate_b: r.rate_b,
+          combined_rate: r.rate
+        });
+      });
+
+      var hard = 0;
+      var easy = 0;
+      var reviewedCount = 0;
+
+      var items = keys.map(function(k) {
+        var it = map[k];
+        var avg = Math.round((it.sum / it.count) * 100) / 100;
+        var revParent = byParent[it.question_code] || null;
+        var revChild = byChild[it.question_code] || null;
+
+        var isReviewed = Boolean(revParent);
+        var meets3x = it.count >= 3;
+        var isHard = !isReviewed && meets3x && avg < 50;
+        var isEasy = !isReviewed && meets3x && avg > 90;
+
+        var statusLabel = "Normal";
+        var hType = "normal";
+        var prio = 1;
+
+        if (isReviewed) {
+          statusLabel = "Reviewed";
+          hType = "reviewed";
+          prio = 2;
+          reviewedCount++;
+        } else if (isHard || isEasy) {
+          statusLabel = "Review Question";
+          hType = isHard ? "hard" : "easy";
+          prio = 0;
+          if (isHard) hard++;
+          if (isEasy) easy++;
+        }
+
+        return {
+          question_code: it.question_code,
+          ata: it.ata,
+          answer_key: it.answer_key,
+          times_appeared: it.count,
+          cumulative_rate: avg,
+          status: statusLabel,
+          highlight_type: hType,
+          priority: prio,
+          date_of_exam: it.date_of_exam,
+          parent_code: revChild ? revChild.parent_code : "",
+          parent_review_note: revChild ? revChild.review_note : "",
+          parent_review_date: revChild ? revChild.review_date : "",
+          parent_last_rate: revChild ? revChild.last_rate : null,
+          replaced_by: revParent ? revParent.new_question_code : "",
+          review_note: revParent ? revParent.review_note : "",
+          review_date: revParent ? revParent.review_date : "",
+          history: it.history
+        };
+      });
+
+      items.sort(function(a, b) {
+        if (a.priority !== b.priority) return a.priority - b.priority;
+        if (a.priority === 0) {
+          var aH = a.highlight_type === "hard";
+          var bH = b.highlight_type === "hard";
+          if (aH !== bH) return aH ? -1 : 1;
+          return aH ? (a.cumulative_rate - b.cumulative_rate) : (b.cumulative_rate - a.cumulative_rate);
+        }
+        return a.question_code.localeCompare(b.question_code);
+      });
+
+      return {
+        summary: {
+          unique_questions: items.length,
+          review_questions: hard + easy,
+          too_difficult_questions: hard,
+          too_easy_questions: easy,
+          reviewed_questions: reviewedCount,
+          normal_questions: items.length - (hard + easy + reviewedCount),
+          exam_sessions: Object.keys(sessions).length
+        },
+        items: items
+      };
+    }
+
+    function applyData(data, isLive, labelText) {
+      dashboardState = data;
+      var badge = document.getElementById("modeBadge");
+      badge.textContent = labelText;
+      badge.className = isLive ? "mode-badge live" : "mode-badge";
+      document.getElementById("simBtn").style.display = isLive ? "none" : "inline-block";
+
+      var sm = data.summary || {};
+      document.getElementById("kpiUnique").textContent = sm.unique_questions || 0;
+      document.getElementById("kpiSessions").textContent = "Tracked across " + (sm.exam_sessions || 0) + " exam session(s)";
+      document.getElementById("kpiReview").textContent = sm.review_questions || 0;
+      document.getElementById("kpiHardChip").innerHTML = "&lt;50% Hard: " + (sm.too_difficult_questions || 0);
+      document.getElementById("kpiEasyChip").innerHTML = "&gt;90% Easy: " + (sm.too_easy_questions || 0);
+      document.getElementById("kpiNormal").textContent = (sm.normal_questions || 0) + (sm.reviewed_questions || 0);
+      document.getElementById("kpiReviewedSub").textContent = "Completed Reviews: " + (sm.reviewed_questions || 0) + " item(s)";
+
+      renderTable();
+
+      if (selectedQuestionCode) {
+        var updatedItem = findItemByCode(selectedQuestionCode);
+        if (updatedItem) {
+          populateDetailModal(updatedItem);
+        }
+      }
+    }
+
+    function findItemByCode(code) {
+      var items = dashboardState.items || [];
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].question_code === code) return items[i];
+      }
+      return null;
+    }
+
+    function setFilter(filterKey, btnEl) {
+      currentFilter = filterKey;
+      var pills = document.querySelectorAll(".pill");
+      for (var i = 0; i < pills.length; i++) {
+        pills[i].classList.remove("active");
+      }
+      if (btnEl) btnEl.classList.add("active");
+      renderTable();
+    }
+
+    function escapeHtml(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderTable() {
+      var tbody = document.getElementById("tableBody");
+      var q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+      var items = dashboardState.items || [];
+
+      var filtered = items.filter(function(item) {
+        if (currentFilter === "review" && item.status !== "Review Question") return false;
+        if (currentFilter === "hard" && item.highlight_type !== "hard") return false;
+        if (currentFilter === "easy" && item.highlight_type !== "easy") return false;
+        if (currentFilter === "reviewed" && item.status !== "Reviewed") return false;
+        if (currentFilter === "normal" && item.status !== "Normal") return false;
+
+        if (q) {
+          var hay = (
+            item.question_code + " " +
+            item.ata + " " +
+            (item.parent_code || "") + " " +
+            (item.replaced_by || "") + " " +
+            item.date_of_exam
+          ).toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No question items match the selected filter.</td></tr>';
+        return;
+      }
+
+      var normalCounter = 0;
+      var rowsHtml = filtered.map(function(item) {
+        var rowClass = "clickable-row ";
+        var barColor = "#1F4E8C";
+        var pillClass = "normal";
+
+        if (item.highlight_type === "hard") {
+          rowClass += "row-hard";
+          barColor = "#DC2626";
+          pillClass = "hard";
+        } else if (item.highlight_type === "easy") {
+          rowClass += "row-easy";
+          barColor = "#16A34A";
+          pillClass = "easy";
+        } else if (item.highlight_type === "reviewed") {
+          rowClass += "row-reviewed";
+          barColor = "#2563EB";
+          pillClass = "reviewed";
+        } else {
+          normalCounter += 1;
+          if (normalCounter % 2 === 0) rowClass += "row-normal-even";
+        }
+
+        var lineageTag = "";
+        if (item.parent_code) {
+          lineageTag = '<span class="lineage-hint">&larr; Parent: ' + escapeHtml(item.parent_code) + '</span>';
+        } else if (item.replaced_by && item.replaced_by !== "-") {
+          lineageTag = '<span class="lineage-hint">&rarr; New: ' + escapeHtml(item.replaced_by) + '</span>';
+        }
+
+        var rateFixed = Number(item.cumulative_rate || 0).toFixed(2);
+        var widthPct = Math.max(0, Math.min(100, Number(item.cumulative_rate || 0)));
+        var safeCodeJs = escapeHtml(item.question_code).replace(/'/g, "\\'");
+
+        return (
+          '<tr class="' + rowClass + '" onclick="openDetailModal(\'' + safeCodeJs + '\')">' +
+            '<td><span class="code-badge">' + escapeHtml(item.question_code) + '</span>' + lineageTag + '</td>' +
+            '<td><strong>' + escapeHtml(item.ata) + '</strong></td>' +
+            '<td><strong>' + escapeHtml(item.answer_key) + '</strong></td>' +
+            '<td><span class="count-badge">' + escapeHtml(item.times_appeared) + 'x</span></td>' +
+            '<td class="rate-cell">' +
+              '<span class="rate-num">' + rateFixed + '%</span>' +
+              '<div class="rate-bar-bg"><div class="rate-bar-fill" style="width:' + widthPct + '%; background:' + barColor + ';"></div></div>' +
+            '</td>' +
+            '<td><span class="status-pill ' + pillClass + '">' + escapeHtml(item.status) + '</span></td>' +
+            '<td>' + escapeHtml(item.date_of_exam) + '</td>' +
+          '</tr>'
+        );
+      }).join("");
+
+      tbody.innerHTML = rowsHtml;
+    }
+
+    function openDetailModal(questionCode) {
+      var item = findItemByCode(questionCode);
+      if (!item) return;
+      selectedQuestionCode = questionCode;
+      populateDetailModal(item);
+      toggleReviewForm(false);
+      document.getElementById("detailModal").classList.add("open");
+    }
+
+    function populateDetailModal(item) {
+      document.getElementById("dlgCode").textContent = item.question_code;
+      document.getElementById("dlgSubtitle").textContent = "Status: " + item.status + " | Latest Exam Date: " + item.date_of_exam;
+      document.getElementById("dlgAta").textContent = item.ata || "-";
+      document.getElementById("dlgKey").textContent = item.answer_key || "-";
+      document.getElementById("dlgCount").textContent = item.times_appeared + "x";
+      document.getElementById("dlgRate").textContent = Number(item.cumulative_rate || 0).toFixed(2) + "%";
+
+      // Populate Lineage Section (Parent Code / Replaced By)
+      var linSec = document.getElementById("dlgLineageSection");
+      var linContent = document.getElementById("dlgLineageContent");
+      var linHtml = [];
+
+      if (item.parent_code) {
+        var pExists = Boolean(findItemByCode(item.parent_code));
+        var pBadge = pExists
+          ? '<span class="link-code" onclick="openDetailModal(\'' + escapeHtml(item.parent_code).replace(/'/g, "\\'") + '\')">' + escapeHtml(item.parent_code) + '</span>'
+          : '<span class="code-badge">' + escapeHtml(item.parent_code) + '</span>';
+        linHtml.push(
+          '<div><strong>Parent Question Code:</strong> ' + pBadge +
+          (item.parent_last_rate != null ? ' (Prev Rate: ' + Number(item.parent_last_rate).toFixed(2) + '%)' : '') +
+          '</div>'
+        );
+        if (item.parent_review_note) {
+          linHtml.push('<div><strong>Parent Review Note (' + escapeHtml(item.parent_review_date || "-") + '):</strong> ' + escapeHtml(item.parent_review_note) + '</div>');
+        }
+      }
+
+      if (item.status === "Reviewed") {
+        var childStr = (item.replaced_by && item.replaced_by !== "-") ? item.replaced_by : "";
+        if (childStr) {
+          var cExists = Boolean(findItemByCode(childStr));
+          var cBadge = cExists
+            ? '<span class="link-code" onclick="openDetailModal(\'' + escapeHtml(childStr).replace(/'/g, "\\'") + '\')">' + escapeHtml(childStr) + '</span>'
+            : '<span class="code-badge">' + escapeHtml(childStr) + '</span>';
+          linHtml.push('<div><strong>Replaced By (New Question Code):</strong> ' + cBadge + '</div>');
+        }
+        linHtml.push(
+          '<div><strong>Reviewed on ' + escapeHtml(item.review_date || "-") + ':</strong> ' +
+          escapeHtml(item.review_note || "-") + '</div>'
+        );
+      }
+
+      if (linHtml.length > 0) {
+        linContent.innerHTML = linHtml.join("");
+        linSec.style.display = "block";
+      } else {
+        linSec.style.display = "none";
+      }
+
+      // Populate History Table (Appearances & Exam Dates)
+      var hist = item.history || [];
+      document.getElementById("dlgHistoryTitle").textContent =
+        "Exam Appearance History (Appeared " + item.times_appeared + " Time" + (item.times_appeared === 1 ? "" : "s") + ")";
+
+      var hBody = document.getElementById("dlgHistoryBody");
+      if (!hist.length) {
+        hBody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--muted);">No detailed appearance rows available.</td></tr>';
+      } else {
+        hBody.innerHTML = hist.map(function(h, idx) {
+          var rA = (h.rate_a !== null && h.rate_a !== undefined && h.rate_a !== "") ? Number(h.rate_a).toFixed(2) + "%" : "-";
+          var rB = (h.rate_b !== null && h.rate_b !== undefined && h.rate_b !== "") ? Number(h.rate_b).toFixed(2) + "%" : "-";
+          var cLabel = [h.course_title, h.exam_name].filter(Boolean).join(" — ") || "-";
+          return (
+            '<tr>' +
+              '<td><strong>#' + (h.appearance_no || (idx + 1)) + '</strong></td>' +
+              '<td><strong>' + escapeHtml(h.date_of_exam) + '</strong></td>' +
+              '<td>' + escapeHtml(cLabel) + '</td>' +
+              '<td>' + rA + '</td>' +
+              '<td>' + rB + '</td>' +
+              '<td><strong>' + Number(h.combined_rate || 0).toFixed(2) + '%</strong></td>' +
+            '</tr>'
+          );
+        }).join("");
+      }
+
+      // Update Review Button state
+      var revBtn = document.getElementById("openReviewFormBtn");
+      var revHint = document.getElementById("dlgReviewHint");
+      document.getElementById("newQuestionCodeInput").value = (item.replaced_by && item.replaced_by !== "-") ? item.replaced_by : "";
+      document.getElementById("reviewNoteInput").value = (item.review_note && item.review_note !== "-") ? item.review_note : "";
+
+      if (item.status === "Reviewed") {
+        revBtn.textContent = "Update Review";
+        revHint.textContent = "This question has already been marked as Reviewed.";
+      } else {
+        revBtn.textContent = "Review";
+        revHint.textContent = "Click Review to add a note, link a new Question Code, and mark status as Reviewed.";
+      }
+    }
+
+    function toggleReviewForm(show) {
+      var form = document.getElementById("reviewForm");
+      if (show) {
+        form.classList.add("open");
+        document.getElementById("reviewNoteInput").focus();
+      } else {
+        form.classList.remove("open");
+      }
+    }
+
+    function handleSubmitReview() {
+      var item = findItemByCode(selectedQuestionCode);
+      if (!item) return;
+
+      var newCode = document.getElementById("newQuestionCodeInput").value.trim();
+      var note = document.getElementById("reviewNoteInput").value.trim();
+      if (!note) {
+        alert("Please enter a Review Note before submitting.");
+        document.getElementById("reviewNoteInput").focus();
+        return;
+      }
+
+      var submitBtn = document.getElementById("submitReviewBtn");
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Submitting...";
+
+      var reviewPayload = {
+        action: "submit_review",
+        question_code: item.question_code,
+        new_question_code: newCode,
+        review_note: note,
+        ata: item.ata,
+        times_appeared: item.times_appeared,
+        cumulative_rate: item.cumulative_rate
+      };
+
+      if (isAppsScriptHost) {
+        google.script.run
+          .withSuccessHandler(function(updatedData) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Submit";
+            toggleReviewForm(false);
+            applyData(updatedData, true, "Live Google Sheets");
+          })
+          .withFailureHandler(function(err) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Submit";
+            alert("Failed to save review: " + err);
+          })
+          .submitQuestionReview(reviewPayload);
+        return;
+      }
+
+      if (activeLiveUrl) {
+        fetch(activeLiveUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(reviewPayload)
+        })
+          .then(function(r) { return r.json(); })
+          .then(function(updatedData) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Submit";
+            toggleReviewForm(false);
+            if (updatedData && updatedData.items) {
+              applyData(updatedData, true, "Live Google Sheets");
+            } else {
+              connectLiveUrl();
+            }
+          })
+          .catch(function(err) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Submit";
+            alert("Failed to submit review to Google Sheets: " + err);
+          });
+        return;
+      }
+
+      // Local Preview Mode: update in-memory DEMO_REVIEWS immediately
+      DEMO_REVIEWS = DEMO_REVIEWS.filter(function(r) { return r.parent_code !== item.question_code; });
+      DEMO_REVIEWS.push({
+        review_date: formatTodayDDMMMYYYY(),
+        parent_code: item.question_code,
+        new_question_code: newCode,
+        ata: item.ata,
+        times_appeared: item.times_appeared,
+        last_rate: item.cumulative_rate,
+        review_note: note
+      });
+
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Submit";
+      toggleReviewForm(false);
+      applyData(aggregateDemoData(DEMO_LOG, DEMO_REVIEWS), false, "Preview Mode (Review Saved)");
+    }
+
+    function closeDetailModal() {
+      document.getElementById("detailModal").classList.remove("open");
+      selectedQuestionCode = null;
+    }
+
+    function onBackdropClick(e) {
+      if (e.target && e.target.id === "detailModal") {
+        closeDetailModal();
+      }
+    }
+
+    document.addEventListener("keydown", function(e) {
+      if (e.key === "Escape") closeDetailModal();
+    });
+
+    function simulateNewExam() {
+      var todayStr = formatTodayDDMMMYYYY();
+      // B737-21A-005 previously appeared 2x (<50%, still Normal). Adding 3rd appearance triggers >=3x Review Question!
+      DEMO_LOG.push({
+        date_of_exam: todayStr,
+        course_title: "B737 MAX",
+        exam_name: "EXAM 4",
+        question_code: "B737-21A-005",
+        ata: "21",
+        key: "D",
+        rate_a: 33.33,
+        rate_b: 33.33,
+        rate: 33.33
+      });
+      applyData(aggregateDemoData(DEMO_LOG, DEMO_REVIEWS), false, "Preview Mode (Simulated +1 Exam)");
+    }
+
+    function connectLiveUrl() {
+      var urlInput = document.getElementById("webappUrlInput").value.trim();
+      if (!urlInput) return;
+      activeLiveUrl = urlInput;
+      try { localStorage.setItem("exam_gsheets_webapp_url", urlInput); } catch (e) {}
+
+      var sep = urlInput.indexOf("?") === -1 ? "?" : "&";
+      fetch(urlInput + sep + "format=json")
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (data && data.items) {
+            applyData(data, true, "Live Google Sheets");
+          }
+        })
+        .catch(function(err) {
+          alert("Could not fetch live Google Sheets data: " + err);
+        });
+    }
+
+    function resetToDemo() {
+      activeLiveUrl = "";
+      try { localStorage.removeItem("exam_gsheets_webapp_url"); } catch (e) {}
+      document.getElementById("webappUrlInput").value = "";
+      applyData(aggregateDemoData(DEMO_LOG, DEMO_REVIEWS), false, "Preview Mode (Sample Data)");
+    }
+
+    function refreshData() {
+      if (isAppsScriptHost) {
+        google.script.run
+          .withSuccessHandler(function(data) {
+            applyData(data, true, "Live Google Sheets");
+          })
+          .getDashboardData();
+        return;
+      }
+
+      var savedUrl = "";
+      try { savedUrl = localStorage.getItem("exam_gsheets_webapp_url") || ""; } catch (e) {}
+      if (savedUrl) {
+        document.getElementById("webappUrlInput").value = savedUrl;
+        connectLiveUrl();
+      } else {
+        applyData(aggregateDemoData(DEMO_LOG, DEMO_REVIEWS), false, "Preview Mode (Sample Data)");
+      }
+    }
+
+    if (isAppsScriptHost) {
+      document.getElementById("connectBar").style.display = "none";
+    }
+    refreshData();
+  </script>
+</body>
+</html>

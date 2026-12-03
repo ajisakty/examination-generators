@@ -1,21 +1,28 @@
+"""
+CATATAN PENTING:
+File ini HANYA alat uji coba (test runner) untuk Fitur 1 (Pembuatan Soal & Kunci Jawaban).
+Seluruh proses membaca Excel, mengacak soal Set B, membuat PDF soal, dan membuat Excel kunci
+menggunakan modul `core/` sebagai mesin utamanya.
+Dilarang membuat logika pemrosesan sendiri di luar `core/` di dalam file ini.
+"""
+
 import argparse
 import sys
 from pathlib import Path
 
-# Pastikan root direktori proyek masuk ke sys.path
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from core.answer_key import generate_answer_key_excel
+from core.exam_pdf import generate_exam_pdf
 from core.excel_loader import load_and_validate_exam_excel
 from core.shuffler import create_set_b
-from core.exam_pdf import generate_exam_pdf
-from core.answer_key import generate_answer_key_excel
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Tool Pembuat Naskah Soal Ujian (PDF) & Kunci Jawaban (Excel) menggunakan template terbaru."
+        description="Alat Uji Fitur 1: Pembuat Naskah Soal Ujian (PDF) & Kunci Jawaban (Excel) menggunakan core/."
     )
     parser.add_argument(
         "--input", "-i",
@@ -50,9 +57,9 @@ def main():
         sys.exit(1)
 
     print("=" * 60)
-    print("EXAM GENERATOR TOOL — TEMPLATE RESMI")
+    print("ALAT UJI FITUR 1 — GENERATE SOAL & KUNCI (CORE ENGINE)")
     print("=" * 60)
-    print(f"1. Membaca file Excel: {excel_path.resolve()}")
+    print(f"1. Membaca file Excel melalui core.excel_loader: {excel_path.resolve()}")
     exam_a, warnings = load_and_validate_exam_excel(excel_path, set_name="A")
 
     if warnings:
@@ -61,38 +68,36 @@ def main():
             print(f"   - {w}")
 
     cfg = exam_a.config
-    print(f"\n2. Metadata Ujian:")
+    print("\n2. Metadata Ujian:")
     print(f"   - Judul        : {cfg.title}")
     print(f"   - Sub-Judul    : {cfg.course_name}")
     print(f"   - Course Code  : {cfg.course_code}")
-    print(f"   - Jumlah Soal  : {len(exam_a.questions)} butir")
+    print(f"   - Jumlah Soal  : {len(exam_a.questions)} butir ({cfg.num_options} opsi)")
     print(f"   - Durasi       : {cfg.duration_minutes} menit")
     print(f"   - Pass Mark    : {cfg.pass_mark}%")
-    print(f"   - Form Footer  : {cfg.form_no} | Issue: {cfg.issue} | Year: {cfg.year}")
 
     def progress_cb(pct, msg):
         print(f"   [{int(pct * 100):3d}%] {msg}")
 
-    print("\n3. Memproses pembuatan dokumen:")
+    print("\n3. Memproses pembuatan dokumen melalui core/:")
 
-    # Generate Set A
     if args.set in ["A", "ALL"]:
         out_pdf_a = output_dir / f"Exam_{cfg.course_code}_Set_A.pdf"
         print(f"\n>> Menghasilkan PDF Set A -> {out_pdf_a.name}")
         generate_exam_pdf(exam_a, out_pdf_a, progress_callback=progress_cb)
         print(f"   Ukuran: {out_pdf_a.stat().st_size:,} bytes")
 
-    # Generate Set B
     exam_b = None
     seed_used = None
     if args.set in ["B", "ALL"]:
         exam_b, seed_used, shuffle_warns = create_set_b(exam_a, seed=args.seed)
+        for sw in shuffle_warns:
+            print(f"   - {sw}")
         out_pdf_b = output_dir / f"Exam_{cfg.course_code}_Set_B.pdf"
         print(f"\n>> Menghasilkan PDF Set B (Seed: {seed_used}) -> {out_pdf_b.name}")
         generate_exam_pdf(exam_b, out_pdf_b, progress_callback=progress_cb)
         print(f"   Ukuran: {out_pdf_b.stat().st_size:,} bytes")
 
-    # Generate Kunci Jawaban Excel jika ALL
     if args.set == "ALL" and exam_b:
         out_key = output_dir / f"Kunci_Jawaban_{cfg.course_code}.xlsx"
         print(f"\n>> Menghasilkan Excel Kunci Jawaban (4-Sheet + Hash) -> {out_key.name}")
@@ -100,8 +105,7 @@ def main():
         print(f"   Ukuran: {out_key.stat().st_size:,} bytes")
 
     print("\n" + "=" * 60)
-    print("SELESAI! Seluruh file berhasil disimpan di:")
-    print(f"-> {output_dir.resolve()}")
+    print(f"SELESAI! File hasil uji disimpan di: {output_dir.resolve()}")
     print("=" * 60)
 
 

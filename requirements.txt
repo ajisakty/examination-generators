@@ -5,3 +5,5 @@ opencv-python-headless
 numpy
 pillow
 pytest
+customtkinter
+pyinstaller

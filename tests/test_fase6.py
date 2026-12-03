@@ -6,7 +6,7 @@ import pytest
 from core.excel_loader import load_and_validate_exam_excel
 from core.shuffler import create_set_b
 from core.exam_pdf import generate_exam_pdf
-from core.answer_key import generate_answer_key_excel, load_and_verify_answer_key
+from core.answer_key import generate_answer_key_excel, load_and_verify_answer_key, load_exams_from_answer_key
 from core.scanner import scan_pdf_batch
 from core.analyzer import analyze_exam_results
 from core.report_pdf import generate_analysis_report_pdf
@@ -64,6 +64,12 @@ def test_end_to_end_flow(tmp_path):
     assert len(sets_dict["A"]) == 32
     assert len(sets_dict["B"]) == 32
     assert meta.get("Total Questions") == 32
+
+    loaded_exam_a, loaded_exam_b, load_msgs = load_exams_from_answer_key(key_excel_out)
+    assert len(load_msgs) == 0
+    assert len(loaded_exam_a.questions) == 32
+    assert len(loaded_exam_b.questions) == 32
+    assert loaded_exam_a.questions[0].question_text != ""
 
     # --- FITUR 2: PEMINDAIAN LEMBAR JAWABAN & ANALISIS ---
     # Muat Exam B resmi untuk pemindaian fixture lembar jawaban B

@@ -40,6 +40,14 @@ def test_scan_exam_a_ground_truth(exam_keys_a, tmp_path):
 
     assert isinstance(batch_res, ScannerBatchResult)
     assert batch_res.total_sheets == 3
+    assert batch_res.review_count == 0
+
+    for s in batch_res.sheets:
+        assert s.detected_set == "A", f"Lembar A{s.sheet_index} harus terdeteksi set 'A', dapat '{s.detected_set}'"
+        assert len(s.trainee_id) == 6 and "?" not in s.trainee_id
+        assert len(s.date_str) == 6 and "?" not in s.date_str
+        assert s.course_code == "JCT-0220408"
+        assert not any("bekas tanda tipis/terhapus" in w for w in s.warnings)
 
     # Evaluasi lembar A1
     sheet_a1 = batch_res.sheets[0]
@@ -83,6 +91,13 @@ def test_scan_exam_b_ground_truth(exam_keys_b, tmp_path):
     )
 
     assert batch_res.total_sheets == 3
+    assert batch_res.review_count == 0
+
+    for s in batch_res.sheets:
+        assert s.detected_set == "B", f"Lembar B{s.sheet_index} harus terdeteksi set 'B', dapat '{s.detected_set}'"
+        assert len(s.trainee_id) == 6 and "?" not in s.trainee_id
+        assert len(s.date_str) == 6 and "?" not in s.date_str
+        assert s.course_code == "JCT-0220408"
 
     # Evaluasi lembar B1
     sheet_b1 = batch_res.sheets[0]
@@ -91,7 +106,7 @@ def test_scan_exam_b_ground_truth(exam_keys_b, tmp_path):
     assert correct_b1 == 31, f"B1 expected 31/32 correct, got {correct_b1}"
     assert wrong_b1 == [16], f"B1 wrong numbers mismatch: {wrong_b1}"
 
-    # Verifikasi kasus uji peringatan bekas hapusan tipis di exam code A pada B1
+    # Verifikasi kasus uji peringatan bekas hapusan tipis di exam code A HANYA pada B1
     assert any("bekas tanda tipis/terhapus di kotak kode exam A" in w for w in sheet_b1.warnings)
 
     # Evaluasi lembar B2
@@ -100,6 +115,7 @@ def test_scan_exam_b_ground_truth(exam_keys_b, tmp_path):
     correct_b2 = 32 - len(wrong_b2)
     assert correct_b2 == 31, f"B2 expected 31/32 correct, got {correct_b2}"
     assert wrong_b2 == [16], f"B2 wrong numbers mismatch: {wrong_b2}"
+    assert not any("bekas tanda tipis/terhapus" in w for w in sheet_b2.warnings)
 
     # Evaluasi lembar B3
     sheet_b3 = batch_res.sheets[2]
@@ -107,6 +123,7 @@ def test_scan_exam_b_ground_truth(exam_keys_b, tmp_path):
     correct_b3 = 32 - len(wrong_b3)
     assert correct_b3 == 30, f"B3 expected 30/32 correct, got {correct_b3}"
     assert wrong_b3 == [16, 32], f"B3 wrong numbers mismatch: {wrong_b3}"
+    assert not any("bekas tanda tipis/terhapus" in w for w in sheet_b3.warnings)
 
 
 def test_scanner_progress_callback():
@@ -186,12 +203,20 @@ def test_scan_24_sheets_3opts_ground_truth(tmp_path):
     )
     key_b = sheet_answers[14]
 
-    # 2. Verifikasi jumlah salah per lembar cocok dengan ground truth
+    # 2. Verifikasi jumlah salah, detected_set, dan metadata per lembar cocok dengan ground truth
+    assert batch_res.review_count == 0
     for idx, gt in enumerate(gt_rows):
         sheet_no = idx + 1
         expected_set = gt["set"]
         expected_wrong = int(gt["jumlah_salah"])
         ref_key = key_a if expected_set == "A" else key_b
+
+        sheet_obj = sheets[idx]
+        assert sheet_obj.detected_set == expected_set, (
+            f"Lembar {sheet_no} kode exam salah: terdeteksi '{sheet_obj.detected_set}', seharusnya '{expected_set}'"
+        )
+        assert sheet_obj.course_code == "JCT-0274104"
+        assert len(sheet_obj.trainee_id) == 6 and "?" not in sheet_obj.trainee_id
 
         actual_wrong = sum(1 for q in range(1, 13) if sheet_answers[sheet_no][q] != ref_key[q])
         assert actual_wrong == expected_wrong, (

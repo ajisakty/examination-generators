@@ -12,7 +12,8 @@ from typing import Any, Dict, List, Optional, Tuple
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
-from .models import AnswerKeyMetadata, Exam, Question
+from .models import AnswerKeyMetadata, Exam, ExamConfig, Question
+from .excel_loader import _cell_str
 
 
 def calculate_key_hash(
@@ -257,3 +258,95 @@ def load_and_verify_answer_key(file_path: str | Path) -> Tuple[Dict[str, Any], D
 
     sets = {"A": set_a_dict, "B": set_b_dict}
     return meta, sets, messages
+
+
+def load_exams_from_answer_key(file_path: str | Path) -> Tuple[Exam, Exam, List[str]]:
+    """
+    Membaca file Excel Kunci Jawaban (4 sheet: Meta, Set A, Set B, Bank),
+    memverifikasi integritas hash SHA-256, dan membangun objek Exam Set A dan Set B
+    lengkap dengan nomor urut soal dan teks soal dari sheet Bank untuk analisis Fitur 2.
+    """
+    path = Path(file_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"File Excel kunci tidak ditemukan: {path}")
+
+    wb = openpyxl.load_workbook(path, data_only=True)
+    required_sheets = ["Meta", "Set A", "Set B", "Bank"]
+    messages: List[str] = []
+
+    for s in required_sheets:
+        if s not in wb.sheetnames:
+            messages.append(f"Sheet wajib '{s}' tidak ditemukan pada Excel kunci jawaban.")
+
+    if messages:
+        wb.close()
+        raise ValueError("\n".join(messages))
+
+    meta: Dict[str, Any] = {}
+    for row in wb["Meta"].iter_rows(values_only=True):
+        if row and row[0] is not None:
+            meta[str(row[0]).strip()] = row[1] if len(row) > 1 else None
+
+    stored_hash = str(meta.get("Content Hash") or "").strip()
+    raw_seed = meta.get("Random Seed")
+    seed = int(raw_seed) if raw_seed is not None and str(raw_seed).strip().isdigit() else None
+    course_code = str(meta.get("Course Code") or "").strip()
+
+    # Baca Bank Soal (Question Code -> Question Text)
+    bank_texts: Dict[str, str] = {}
+    for row in wb["Bank"].iter_rows(min_row=2, values_only=True):
+        if row and row[0] is not None:
+            q_code = _cell_str(row[0])
+            q_text = str(row[2]).strip() if len(row) > 2 and row[2] is not None else ""
+            bank_texts[q_code] = q_text
+
+    def _read_set_questions(sheet_name: str) -> List[Question]:
+        q_list: List[Question] = []
+        for idx, row in enumerate(wb[sheet_name].iter_rows(min_row=2, values_only=True), start=1):
+            if row and any(c is not None and str(c).strip() != "" for c in row):
+                try:
+                    no = int(float(row[0])) if row[0] is not None else idx
+                except (ValueError, TypeError):
+                    no = idx
+                q_code = _cell_str(row[1]) if len(row) > 1 and row[1] is not None else str(no)
+                if not q_code:
+                    q_code = str(no)
+                ata = _cell_str(row[2]) if len(row) > 2 and row[2] is not None else ""
+                key = _cell_str(row[3]).upper() if len(row) > 3 and row[3] is not None else ""
+                q_list.append(
+                    Question(
+                        question_code=q_code,
+                        ata=ata,
+                        question_text=bank_texts.get(q_code, ""),
+                        options=[],
+                        correct_answer=key,
+                        order_number=no,
+                    )
+                )
+        return q_list
+
+    q_list_a = _read_set_questions("Set A")
+    q_list_b = _read_set_questions("Set B")
+    wb.close()
+
+    computed_hash = calculate_key_hash(course_code, q_list_a, q_list_b, seed=seed)
+    if stored_hash and computed_hash != stored_hash:
+        messages.append(
+            "Peringatan Integritas: Hash kunci jawaban tidak cocok! "
+            "File Excel kunci kemungkinan telah diedit secara manual setelah dibuat."
+        )
+
+    config = ExamConfig(
+        title=str(meta.get("Course Title") or meta.get("Exam Name") or "").strip(),
+        course_name=str(meta.get("Exam Name") or "").strip(),
+        course_code=course_code,
+        duration_minutes=60,
+        total_questions=int(meta.get("Total Questions") or len(q_list_a)),
+        num_options=int(meta.get("Total Options") or 4),
+        total_score=float(meta.get("Total Score") or 100.0),
+        pass_mark=float(meta.get("Pass Mark (%)") or 75.0),
+    )
+
+    exam_a = Exam(config=config, set_name="A", questions=q_list_a)
+    exam_b = Exam(config=config, set_name="B", questions=q_list_b)
+    return exam_a, exam_b, messages

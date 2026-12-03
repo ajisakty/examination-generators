@@ -91,3 +91,27 @@ def test_set_b_terbentuk_dengan_label_model(tmp_path, sample_exam):
     assert "MODEL:" in semua
     pdf_text_raw = pdfium.PdfDocument(str(pdf))[0].get_textpage().get_text_range()
     assert "MODEL: B" in re.sub(r"\s+", " ", pdf_text_raw)
+
+
+def test_sub_title_panjang_tetap_muat_satu_halaman_sampul(tmp_path, sample_exam):
+    """
+    Jika Sub Course Title sangat panjang, ukuran font Sub Course Title dan Exam Name
+    otomatis mengecil sehingga seluruh sampul + tabel identitas (SIGNATURE) tetap muat di halaman 1.
+    """
+    import copy
+
+    exam = copy.deepcopy(sample_exam)
+    long_title = "DIFFERENCES B737 MAX FROM B737-600/700/800/900 AIRFRAME POWERPLANT & ELECTRICAL AVIONICS"
+    exam.config.title = long_title
+    exam.config.sub_course_title = long_title
+    exam.config.course_name = "EXAMINATION 3"
+    exam.config.exam_name = "EXAMINATION 3"
+
+    pdf = generate_exam_pdf(exam, tmp_path / "long_subtitle.pdf")
+    pages = _pages_text(pdf)
+
+    # Baris terakhir tabel identitas ('SIGNATURE') wajib tetap berada di halaman 1 (tidak bocor ke halaman 2)
+    assert "Written Examination Paper" in pages[0]
+    assert "SIGNATURE" in pages[0], "Tabel identitas (SIGNATURE) bocor ke halaman 2 pada Sub Course Title panjang"
+    assert "ATA " in pages[1], "Halaman 2 seharusnya langsung berisi soal (ATA), bukan sisa tabel sampul"
+

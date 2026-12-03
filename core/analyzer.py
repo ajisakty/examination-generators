@@ -6,16 +6,136 @@ terlalu mudah (>90%) dan terlalu sulit (<50%).
 """
 
 import math
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Set, Tuple
 from .models import (
     Exam,
     ExamConfig,
     ExamAnalysisReport,
     ExamAnalysisSummary,
+    Question,
     QuestionAnalysisResult,
     SheetScanResult,
     SheetScoreResult,
 )
+
+
+def _norm_code(code: object) -> str:
+    """Normalisasi Question Code untuk pencocokan lintas-set (1.0 -> '1', '01' -> '1')."""
+    if code is None:
+        return ""
+    if isinstance(code, float) and code.is_integer():
+        s = str(int(code))
+    else:
+        s = str(code).strip()
+        if s.endswith(".0") and s[:-2].isdigit():
+            s = s[:-2]
+    s_upper = s.upper().strip()
+    if s_upper.isdigit():
+        return str(int(s_upper))
+    return s_upper
+
+
+def pair_questions_across_sets(
+    questions_a: List[Question],
+    questions_b: List[Question],
+) -> Dict[int, Question]:
+    """
+    Memasangkan secara 1-ke-1 setiap nomor soal di Set A (ord_a -> Question B)
+    dengan butir soal pasangannya di Set B secara bertahap:
+    1. Cocokkan berdasarkan Question Code yang sudah dinormalisasi (unik & belum terpakai).
+    2. Jika masih ada soal Set B yang belum terpasang (misal karena Question Code di Set B
+       diedit manual/kosong), cocokkan berdasarkan (ATA, Kunci Jawaban, Teks Soal).
+    3. Cocokkan berdasarkan (ATA, Kunci Jawaban) di dalam kelompok ATA yang sama.
+    4. Cocokkan berdasarkan kelompok ATA yang sama.
+    5. Cocokkan sisa soal berdasarkan urutan nomor soal (order_number).
+    """
+    paired_b_by_ord_a: Dict[int, Question] = {}
+    used_b_orders: Set[int] = set()
+
+    valid_a = [qa for qa in questions_a if qa.order_number is not None]
+    valid_b = [qb for qb in questions_b if qb.order_number is not None]
+
+    # Tahap 1: Exact normalized Question Code
+    for qa in valid_a:
+        ord_a = int(qa.order_number)
+        code_a = _norm_code(qa.question_code)
+        if not code_a:
+            continue
+        for qb in valid_b:
+            ord_b = int(qb.order_number)
+            if ord_b in used_b_orders:
+                continue
+            if _norm_code(qb.question_code) == code_a:
+                paired_b_by_ord_a[ord_a] = qb
+                used_b_orders.add(ord_b)
+                break
+
+    # Tahap 2: (ATA, Kunci Jawaban, Teks Soal)
+    for qa in valid_a:
+        ord_a = int(qa.order_number)
+        if ord_a in paired_b_by_ord_a:
+            continue
+        ata_a = _norm_code(qa.ata)
+        key_a = str(qa.correct_answer or "").strip().upper()
+        txt_a = str(qa.question_text or "").strip().lower()
+        for qb in valid_b:
+            ord_b = int(qb.order_number)
+            if ord_b in used_b_orders:
+                continue
+            if (
+                txt_a
+                and str(qb.question_text or "").strip().lower() == txt_a
+                and _norm_code(qb.ata) == ata_a
+                and str(qb.correct_answer or "").strip().upper() == key_a
+            ):
+                paired_b_by_ord_a[ord_a] = qb
+                used_b_orders.add(ord_b)
+                break
+
+    # Tahap 3: (ATA, Kunci Jawaban)
+    for qa in valid_a:
+        ord_a = int(qa.order_number)
+        if ord_a in paired_b_by_ord_a:
+            continue
+        ata_a = _norm_code(qa.ata)
+        key_a = str(qa.correct_answer or "").strip().upper()
+        for qb in valid_b:
+            ord_b = int(qb.order_number)
+            if ord_b in used_b_orders:
+                continue
+            if _norm_code(qb.ata) == ata_a and str(qb.correct_answer or "").strip().upper() == key_a:
+                paired_b_by_ord_a[ord_a] = qb
+                used_b_orders.add(ord_b)
+                break
+
+    # Tahap 4: Kelompok ATA yang sama
+    for qa in valid_a:
+        ord_a = int(qa.order_number)
+        if ord_a in paired_b_by_ord_a:
+            continue
+        ata_a = _norm_code(qa.ata)
+        for qb in valid_b:
+            ord_b = int(qb.order_number)
+            if ord_b in used_b_orders:
+                continue
+            if _norm_code(qb.ata) == ata_a:
+                paired_b_by_ord_a[ord_a] = qb
+                used_b_orders.add(ord_b)
+                break
+
+    # Tahap 5: Urutan nomor soal (fallback terakhir agar semua nomor Set B terwakili)
+    for qa in valid_a:
+        ord_a = int(qa.order_number)
+        if ord_a in paired_b_by_ord_a:
+            continue
+        for qb in valid_b:
+            ord_b = int(qb.order_number)
+            if ord_b not in used_b_orders:
+                paired_b_by_ord_a[ord_a] = qb
+                used_b_orders.add(ord_b)
+                break
+
+    return paired_b_by_ord_a
 
 
 def calculate_sheet_score(
@@ -139,45 +259,46 @@ def analyze_exam_results(
         lowest_score=lowest,
     )
 
-    # 4. Analisis performa per butir soal (Question Code)
-    order_a_by_code: Dict[str, int] = {
-        q.question_code: q.order_number for q in exam_a.questions if q.order_number
+    # 4. Analisis performa per butir soal berdasarkan hasil lembar jawaban Set A & Set B:
+    # Langkah 4a: Dari hasil penilaian lembar jawaban Set A (scores_a) dan Set B (scores_b),
+    # hitung jumlah siswa yang benar pada masing-masing nomor soal di Set A (1..N) dan Set B (1..N).
+    correct_by_order_a: Dict[int, int] = {
+        q_no: sum(1 for sc in scores_a if q_no not in sc.wrong_questions)
+        for q_no in range(1, total_questions + 1)
     }
-    order_b_by_code: Dict[str, int] = {
-        q.question_code: q.order_number for q in exam_b.questions if q.order_number
+    correct_by_order_b: Dict[int, int] = {
+        q_no: sum(1 for sc in scores_b if q_no not in sc.wrong_questions)
+        for q_no in range(1, total_questions + 1)
     }
 
-    # Hitung kebenaran jawaban per soal
+    # Langkah 4b: Pasangkan (compare) nomor soal Set A dengan nomor soal Set B secara 1-ke-1
+    paired_b_map = pair_questions_across_sets(exam_a.questions, exam_b.questions)
+
     question_analyses: List[QuestionAnalysisResult] = []
     highlighted_questions: List[QuestionAnalysisResult] = []
 
-    for q in exam_a.questions:
+    for idx, q in enumerate(exam_a.questions, start=1):
         q_code = q.question_code
-        ord_a = order_a_by_code.get(q_code)
-        ord_b = order_b_by_code.get(q_code)
+        ord_a = int(q.order_number) if q.order_number is not None else idx
+        qb = paired_b_map.get(ord_a)
+        ord_b = int(qb.order_number) if (qb and qb.order_number is not None) else None
 
-        # Hitung benar di Set A
-        correct_a = 0
-        expected_a = keys_a.get(ord_a) if ord_a else None
-        if ord_a and expected_a:
-            for s in sheets_a:
-                ans_obj = s.answers.get(ord_a)
-                if ans_obj and ans_obj.selected_option == expected_a:
-                    correct_a += 1
+        # Ambil jumlah benar langsung dari rekap hasil lembar jawaban Set A dan Set B
+        correct_a = correct_by_order_a.get(ord_a, 0) if ord_a else 0
+        correct_b = correct_by_order_b.get(ord_b, 0) if ord_b else 0
 
-        # Hitung benar di Set B
-        correct_b = 0
-        expected_b = keys_b.get(ord_b) if ord_b else None
-        if ord_b and expected_b:
-            for s in sheets_b:
-                ans_obj = s.answers.get(ord_b)
-                if ans_obj and ans_obj.selected_option == expected_b:
-                    correct_b += 1
+        part_a = total_sheets_a if ord_a is not None else 0
+        part_b = total_sheets_b if ord_b is not None else 0
+        effective_total_participants = part_a + part_b
 
         total_correct = correct_a + correct_b
-        rate_a = (correct_a / total_sheets_a * 100.0) if total_sheets_a > 0 else None
-        rate_b = (correct_b / total_sheets_b * 100.0) if total_sheets_b > 0 else None
-        total_rate = (total_correct / total_sheets * 100.0) if total_sheets > 0 else 0.0
+        rate_a = (correct_a / part_a * 100.0) if part_a > 0 else None
+        rate_b = (correct_b / part_b * 100.0) if part_b > 0 else None
+        total_rate = (
+            (total_correct / effective_total_participants * 100.0)
+            if effective_total_participants > 0
+            else 0.0
+        )
 
         # Evaluasi highlight: > 90% (mudah), < 50% (sulit). Tepat 90.0% dan 50.0% tidak ditandai
         highlight_status: Optional[str] = None
@@ -194,13 +315,13 @@ def analyze_exam_results(
             order_number_a=ord_a,
             order_number_b=ord_b,
             correct_count_a=correct_a,
-            total_participants_a=total_sheets_a,
+            total_participants_a=part_a,
             rate_a=round(rate_a, 2) if rate_a is not None else None,
             correct_count_b=correct_b,
-            total_participants_b=total_sheets_b,
+            total_participants_b=part_b,
             rate_b=round(rate_b, 2) if rate_b is not None else None,
             total_correct=total_correct,
-            total_participants=total_sheets,
+            total_participants=effective_total_participants,
             total_rate=round(total_rate, 2),
             highlight_status=highlight_status,
         )

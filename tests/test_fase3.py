@@ -38,6 +38,25 @@ def test_form_profile_box_counts():
         assert set(prof3.answer_grid[q_str].keys()) == {"A", "B", "C"}
         assert set(prof4.answer_grid[q_str].keys()) == {"A", "B", "C", "D"}
 
+    # Verifikasi kotak Exam Code (A, B, R) berada di pojok kiri bawah (bukan di logo GMF)
+    for prof in (prof3, prof4):
+        assert set(prof.exam_code_boxes.keys()) == {"A", "B", "R"}
+        for b in prof.exam_code_boxes.values():
+            assert b["x"] < 200 and b["y"] > 1300
+
+        # Verifikasi kisi Trainee ID (6 kolom x 10 digit)
+        assert len(prof.trainee_id_boxes) == 6
+        assert all(len(col) == 10 for col in prof.trainee_id_boxes)
+
+        # Verifikasi kisi Date (6 kolom x 10 digit)
+        assert len(prof.date_boxes) == 6
+        assert all(len(col) == 10 for col in prof.date_boxes)
+
+        # Verifikasi kisi Course Code (3 kolom huruf A-Z + 7 kolom digit 0-9 = 10 kolom)
+        assert len(prof.course_code_boxes) == 10
+        assert all(len(col) == 26 for col in prof.course_code_boxes[:3])
+        assert all(len(col) == 10 for col in prof.course_code_boxes[3:])
+
 
 def test_form_profile_json_roundtrip(tmp_path):
     """Uji serialisasi dan deserialisasi profil form ke format JSON."""

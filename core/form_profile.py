@@ -54,31 +54,23 @@ class FormProfile:
 
 def build_default_form_profile(num_options: int = 4) -> FormProfile:
     """
-    Menghasilkan FormProfile default berdasarkan pengukuran kanonikal lembar resmi GMF/U-013 R2.
-    
-    Layout Jawaban (100 Nomor):
-    - 4 Blok x 25 Baris:
-      - Blok 1: No. 1 - 25
-      - Blok 2: No. 26 - 50
-      - Blok 3: No. 51 - 75
-      - Blok 4: No. 76 - 100
-    - Baris: Y mulai ~511 px, step ~29.8 px per nomor
-    - Kolom Opsi:
-      - 4 Opsi (A, B, C, D):
-        - Blok 1: [234, 262, 290, 318]
-        - Blok 2: [518, 546, 574, 602]
-        - Blok 3: [744, 772, 800, 828]
-        - Blok 4: [966, 994, 1022, 1050]
-      - 3 Opsi (A, B, C):
-        - Blok 1: [236, 264, 292]
-        - Blok 2: [546, 574, 602]
-        - Blok 3: [744, 772, 800]
-        - Blok 4: [966, 994, 1022]
+    Menghasilkan FormProfile default berdasarkan pengukuran kanonikal lembar resmi GMF/U-013 R2
+    pada kanvas standar (1200 x 1700).
+
+    Layout Form:
+    - Jawaban (100 Nomor = 4 Blok x 25 Baris):
+      - Baris Y: 802..1515 px (25 baris)
+      - 4 Opsi (A-D): Blok 1 [341..425], Blok 2 [539..626], Blok 3 [736..823], Blok 4 [933..1020]
+      - 3 Opsi (A-C): Blok 1 [320..431], Blok 2 [516..628], Blok 3 [715..823], Blok 4 [909..1019]
+    - Exam Code (A, B, R): Pojok kiri bawah di bawah EXAMINATION CODE (x=127, y=1330..1442)
+    - Course Code: 3 kolom huruf A-Z (x=117..174) + 7 kolom digit 0-9 (x=232..402)
+    - Date: 6 kolom digit 0-9 (x=462..602, y=451..717)
+    - Trainee ID: 6 kolom digit 0-9 (x=911..1051, y=451..717)
     """
     profile = FormProfile(num_options=num_options)
     options = ["A", "B", "C", "D"] if num_options == 4 else ["A", "B", "C"]
 
-    # 4 Blok Kolom
+    # 4 Blok Kolom Jawaban
     if num_options == 4:
         block_cols = [
             [341, 368, 396, 425],
@@ -86,11 +78,6 @@ def build_default_form_profile(num_options: int = 4) -> FormProfile:
             [736, 764, 794, 823],
             [933, 961, 991, 1020],
         ]
-        exam_boxes = {
-            "A": {"x": 202, "y": 125, "w": 14, "h": 14},
-            "B": {"x": 218, "y": 125, "w": 14, "h": 14},
-            "R": {"x": 235, "y": 125, "w": 14, "h": 14},
-        }
     else:
         block_cols = [
             [320, 375, 431],
@@ -98,11 +85,13 @@ def build_default_form_profile(num_options: int = 4) -> FormProfile:
             [715, 768, 823],
             [909, 964, 1019],
         ]
-        exam_boxes = {
-            "A": {"x": 242, "y": 131, "w": 16, "h": 16},
-            "B": {"x": 268, "y": 131, "w": 16, "h": 16},
-            "R": {"x": 295, "y": 131, "w": 16, "h": 16},
-        }
+
+    # Kotak Examination Code (A, B, R) di pojok kiri bawah
+    exam_boxes = {
+        "A": {"x": 127, "y": 1330, "w": 26, "h": 26},
+        "B": {"x": 127, "y": 1386, "w": 26, "h": 26},
+        "R": {"x": 127, "y": 1442, "w": 26, "h": 26},
+    }
 
     row_y = [
         802, 831, 861, 891, 920,
@@ -114,7 +103,7 @@ def build_default_form_profile(num_options: int = 4) -> FormProfile:
     box_w = 16
     box_h = 16
 
-    # Susun 100 nomor
+    # Susun 100 nomor jawaban
     q_num = 1
     for block_idx in range(4):
         cols = block_cols[block_idx]
@@ -133,6 +122,54 @@ def build_default_form_profile(num_options: int = 4) -> FormProfile:
             q_num += 1
 
     profile.exam_code_boxes = exam_boxes
+
+    # Koordinat baris digit 0-9 dan huruf A-Z untuk metadata
+    digit_row_y = [451, 481, 510, 540, 569, 599, 628, 658, 688, 717]
+    letter_row_y = [round(451 + i * 29.56) for i in range(26)]
+    letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    meta_box_w = 16
+    meta_box_h = 16
+
+    def _build_digit_columns(col_x_list: List[int]) -> List[Dict[str, Dict[str, int]]]:
+        columns = []
+        for cx in col_x_list:
+            col_map: Dict[str, Dict[str, int]] = {}
+            for d_idx, cy in enumerate(digit_row_y):
+                col_map[str(d_idx)] = {
+                    "x": cx - meta_box_w // 2,
+                    "y": cy - meta_box_h // 2,
+                    "w": meta_box_w,
+                    "h": meta_box_h,
+                }
+            columns.append(col_map)
+        return columns
+
+    # Kisi Trainee ID (6 kolom digit 0-9 di kanan atas)
+    id_col_x = [911, 939, 967, 995, 1023, 1051]
+    profile.trainee_id_boxes = _build_digit_columns(id_col_x)
+
+    # Kisi Date (6 kolom digit 0-9 di tengah atas)
+    date_col_x = [462, 489, 517, 546, 574, 602]
+    profile.date_boxes = _build_digit_columns(date_col_x)
+
+    # Kisi Course Code (3 kolom huruf A-Z + 7 kolom digit 0-9 di kiri atas)
+    cc_letter_col_x = [117, 146, 174]
+    cc_digit_col_x = [232, 260, 288, 317, 345, 373, 402]
+    course_code_cols: List[Dict[str, Dict[str, int]]] = []
+
+    for cx in cc_letter_col_x:
+        col_map: Dict[str, Dict[str, int]] = {}
+        for l_idx, cy in enumerate(letter_row_y):
+            col_map[letters[l_idx]] = {
+                "x": cx - meta_box_w // 2,
+                "y": cy - meta_box_h // 2,
+                "w": meta_box_w,
+                "h": meta_box_h,
+            }
+        course_code_cols.append(col_map)
+
+    course_code_cols.extend(_build_digit_columns(cc_digit_col_x))
+    profile.course_code_boxes = course_code_cols
 
     return profile
 
@@ -192,5 +229,18 @@ def render_profile_overlay(img_bgr: np.ndarray, profile: FormProfile) -> np.ndar
             meta_color,
             2,
         )
+
+    # Gambar kotak Trainee ID (ungu), Date (oranye), dan Course Code (cyan)
+    for col_map in profile.trainee_id_boxes:
+        for b in col_map.values():
+            cv2.rectangle(overlay, (b["x"], b["y"]), (b["x"] + b["w"], b["y"] + b["h"]), (255, 0, 255), 1)
+
+    for col_map in profile.date_boxes:
+        for b in col_map.values():
+            cv2.rectangle(overlay, (b["x"], b["y"]), (b["x"] + b["w"], b["y"] + b["h"]), (0, 165, 255), 1)
+
+    for col_map in profile.course_code_boxes:
+        for b in col_map.values():
+            cv2.rectangle(overlay, (b["x"], b["y"]), (b["x"] + b["w"], b["y"] + b["h"]), (255, 200, 0), 1)
 
     return overlay
